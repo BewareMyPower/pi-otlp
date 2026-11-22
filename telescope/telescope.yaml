@@ -1,0 +1,259 @@
+# Copyright 2026 Yunze Xu
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# pi CLI (pi-otlp extension) -> Telescope -> ScopeDB Cloud.
+# Two signals: metrics -> scopedb.pi_cli.metrics, events(logs) -> scopedb.pi_cli.events.
+
+delivery:
+  timeout: 30s
+  max_rows: 8000
+  max_bytes: 4194304
+  queue:
+    type: file
+    directory: var/telescope-queue
+    max_bytes: 268435456
+    consumers: 1
+  retry:
+    initial_interval: 5s
+    max_interval: 1m
+    max_elapsed_time: 0s
+
+batch:
+  size: 2000
+  max_size: 2000
+  timeout: 10s
+
+resources:
+  memory_limit_mib: 512
+  memory_spike_mib: 128
+
+telemetry:
+  resource:
+    service.name: pi-metrics-telescope
+  level: normal
+  log_level: warn
+
+signals:
+  metrics:
+    table: scopedb.pi_cli.metrics
+    mapping:
+      recorded_at: datapoint.timestamp
+      start_recorded_at: datapoint.start_time
+      timestamp_unix_nano: datapoint.timestamp_unix_nano
+      start_timestamp_unix_nano: datapoint.start_time_unix_nano
+      metric_name: metric.name
+      metric_description: metric.description
+      metric_unit: metric.unit
+      metric_type: metric.type
+      metric_temporality: metric.temporality
+      metric_is_monotonic: metric.is_monotonic
+      value:
+        source: datapoint.value
+        cast: float
+      value_type: datapoint.value_type
+      int_value: datapoint.int_value
+      double_value: datapoint.double_value
+      distribution:
+        source: datapoint.distribution
+        cast: object
+      datapoint_attributes:
+        source: datapoint.attributes
+        cast: object
+      resource_attributes:
+        source: resource.attributes
+        cast: object
+      scope_name: scope.name
+      scope_version: scope.version
+      service_name:
+        sources:
+          - resource.attributes["service.name"]
+          - resource.attributes["service"]
+        default: unknown
+        cast: string
+      service_version:
+        source: resource.attributes["service.version"]
+        cast: string
+      os_type:
+        source: resource.attributes["os.type"]
+        cast: string
+      host_arch:
+        source: resource.attributes["host.arch"]
+        cast: string
+      deployment_environment:
+        source: resource.attributes["deployment.environment"]
+        cast: string
+      team_id:
+        source: resource.attributes["team.id"]
+        cast: string
+      device_id:
+        source: resource.attributes["pi.device_id"]
+        cast: string
+      user_id:
+        sources:
+          - datapoint.attributes["user.id"]
+          - resource.attributes["user.id"]
+          - resource.attributes["pi.device_id"]
+        cast: string
+      session_id:
+        sources:
+          - datapoint.attributes["session.id"]
+          - resource.attributes["session.id"]
+        cast: string
+      terminal_type:
+        sources:
+          - datapoint.attributes["terminal.type"]
+          - resource.attributes["terminal.type"]
+        cast: string
+      attribute_type:
+        source: datapoint.attributes["type"]
+        cast: string
+      model:
+        source: datapoint.attributes["model"]
+        cast: string
+      provider:
+        source: datapoint.attributes["provider"]
+        cast: string
+      start_type:
+        source: datapoint.attributes["start_type"]
+        cast: string
+      tool_name:
+        source: datapoint.attributes["tool_name"]
+        cast: string
+      result:
+        source: datapoint.attributes["result"]
+        cast: string
+      reason:
+        source: datapoint.attributes["reason"]
+        cast: string
+
+  logs:
+    table: scopedb.pi_cli.events
+    mapping:
+      recorded_at: log.timestamp
+      timestamp_unix_nano: log.timestamp_unix_nano
+      observed_timestamp_unix_nano: log.observed_timestamp_unix_nano
+      event_name: log.event_name
+      message: log.message
+      severity_number: log.severity_number
+      status: log.severity_text
+      record_attributes:
+        source: log.attributes
+        cast: object
+      resource_attributes:
+        source: resource.attributes
+        cast: object
+      scope_name: scope.name
+      scope_version: scope.version
+      service_name:
+        sources:
+          - resource.attributes["service.name"]
+          - resource.attributes["service"]
+        default: unknown
+        cast: string
+      service_version:
+        source: resource.attributes["service.version"]
+        cast: string
+      os_type:
+        source: resource.attributes["os.type"]
+        cast: string
+      host_arch:
+        source: resource.attributes["host.arch"]
+        cast: string
+      deployment_environment:
+        source: resource.attributes["deployment.environment"]
+        cast: string
+      team_id:
+        source: resource.attributes["team.id"]
+        cast: string
+      device_id:
+        source: resource.attributes["pi.device_id"]
+        cast: string
+      session_id:
+        source: log.attributes["session.id"]
+        cast: string
+      user_id:
+        sources:
+          - log.attributes["user.id"]
+          - resource.attributes["user.id"]
+          - resource.attributes["pi.device_id"]
+        cast: string
+      terminal_type:
+        source: log.attributes["terminal.type"]
+        cast: string
+      prompt_id:
+        source: log.attributes["prompt.id"]
+        cast: string
+      tool_use_id:
+        source: log.attributes["tool_use_id"]
+        cast: string
+      model:
+        source: log.attributes["model"]
+        cast: string
+      provider:
+        source: log.attributes["provider"]
+        cast: string
+      tool_name:
+        source: log.attributes["tool_name"]
+        cast: string
+      decision:
+        source: log.attributes["decision"]
+        cast: string
+      reason:
+        source: log.attributes["reason"]
+        cast: string
+      source:
+        source: log.attributes["source"]
+        cast: string
+      start_type:
+        source: log.attributes["start_type"]
+        cast: string
+      level:
+        source: log.attributes["level"]
+        cast: string
+      success:
+        source: log.attributes["success"]
+        cast: boolean
+      duration_ms:
+        source: log.attributes["duration_ms"]
+        cast: float
+      cost_total:
+        source: log.attributes["cost_total"]
+        cast: float
+      prompt_length:
+        source: log.attributes["prompt_length"]
+        cast: int
+      response_length:
+        source: log.attributes["response_length"]
+        cast: int
+      input_tokens:
+        source: log.attributes["input_tokens"]
+        cast: int
+      output_tokens:
+        source: log.attributes["output_tokens"]
+        cast: int
+      cache_read_tokens:
+        source: log.attributes["cache_read_tokens"]
+        cast: int
+      cache_creation_tokens:
+        source: log.attributes["cache_creation_tokens"]
+        cast: int
+      reasoning_tokens:
+        source: log.attributes["reasoning_tokens"]
+        cast: int
+      error:
+        source: log.attributes["error"]
+        cast: string
+      error_kind:
+        source: log.attributes["error_kind"]
+        cast: string

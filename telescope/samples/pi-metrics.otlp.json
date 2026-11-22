@@ -1,0 +1,114 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {"key": "service.name", "value": {"stringValue": "pi-local"}},
+          {"key": "service.version", "value": {"stringValue": "1.5.2"}},
+          {"key": "os.type", "value": {"stringValue": "darwin"}},
+          {"key": "host.arch", "value": {"stringValue": "arm64"}},
+          {"key": "pi.device_id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+          {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+          {"key": "deployment.environment", "value": {"stringValue": "local"}},
+          {"key": "team.id", "value": {"stringValue": "pi-otlp"}}
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {"name": "ai.pi.local"},
+          "metrics": [
+            {
+              "name": "pi.session.count",
+              "unit": "1",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1762387200000000000",
+                    "timeUnixNano": "1762387260000000000",
+                    "asInt": "1",
+                    "attributes": [
+                      {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                      {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                      {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                      {"key": "start_type", "value": {"stringValue": "startup"}}
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "pi.token.usage",
+              "unit": "1",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1762387200000000000",
+                    "timeUnixNano": "1762387260000000000",
+                    "asInt": "10665",
+                    "attributes": [
+                      {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                      {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                      {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                      {"key": "model", "value": {"stringValue": "deepseek-flash"}},
+                      {"key": "provider", "value": {"stringValue": "deepseek"}},
+                      {"key": "type", "value": {"stringValue": "input"}}
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "pi.tool.call.count",
+              "unit": "1",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1762387200000000000",
+                    "timeUnixNano": "1762387260000000000",
+                    "asInt": "1",
+                    "attributes": [
+                      {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                      {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                      {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                      {"key": "tool_name", "value": {"stringValue": "bash"}},
+                      {"key": "result", "value": {"stringValue": "success"}}
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "pi.tool.duration",
+              "unit": "ms",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "1762387200000000000",
+                    "timeUnixNano": "1762387260000000000",
+                    "count": "3",
+                    "sum": 812,
+                    "bucketCounts": ["0", "0", "0", "1", "1", "1", "0", "0", "0", "0", "0", "0", "0"],
+                    "explicitBounds": [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000],
+                    "attributes": [
+                      {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                      {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                      {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                      {"key": "tool_name", "value": {"stringValue": "bash"}}
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

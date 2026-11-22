@@ -31,6 +31,7 @@ export class OtlpExporter {
 	constructor(
 		private cfg: OtlpConfig,
 		private resourceAttrs: Record<string, string>,
+		private sharedAttrs: Attrs = {},
 		private onError: (msg: string) => void = () => {},
 	) {}
 
@@ -63,17 +64,20 @@ export class OtlpExporter {
 			attributes: {
 				"event.name": name,
 				"event.sequence": ++this.sequence,
+				...this.sharedAttrs,
 				...attributes,
 			},
 		});
 	}
 
 	counter(name: string, value: number, attrs: MetricAttrs = {}, unit?: string): void {
-		if (this.metricsEnabled) this.metrics.addCounter(name, value, attrs, unit);
+		if (this.metricsEnabled)
+			this.metrics.addCounter(name, value, { ...this.sharedAttrs, ...attrs } as MetricAttrs, unit);
 	}
 
 	histogram(name: string, value: number, attrs: MetricAttrs = {}, bounds?: number[]): void {
-		if (this.metricsEnabled) this.metrics.observe(name, value, attrs, bounds);
+		if (this.metricsEnabled)
+			this.metrics.observe(name, value, { ...this.sharedAttrs, ...attrs } as MetricAttrs, bounds);
 	}
 
 	async flushLogs(): Promise<void> {
@@ -92,6 +96,7 @@ export class OtlpExporter {
 								observedTimeUnixNano: r.timeUnixNano,
 								severityNumber: 9, // INFO
 								severityText: "INFO",
+								eventName: r.body,
 								body: { stringValue: r.body },
 								attributes: toOtlpAttributes(r.attributes),
 							})),

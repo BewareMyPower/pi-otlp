@@ -37,6 +37,7 @@ export default function (pi: ExtensionAPI) {
 		const cfg = resolveConfig();
 		if (!cfg.enabled || (!cfg.logsEndpoint && !cfg.metricsEndpoint)) return;
 
+		const deviceId = readDeviceId();
 		const exporter = new OtlpExporter(
 			cfg,
 			{
@@ -44,8 +45,13 @@ export default function (pi: ExtensionAPI) {
 				"service.version": piVersion(),
 				"os.type": process.platform,
 				"host.arch": process.arch,
-				...(readDeviceId() ? { "pi.device_id": readDeviceId()! } : {}),
+				...(deviceId ? { "pi.device_id": deviceId, "user.id": deviceId } : {}),
 				...cfg.resourceAttributes,
+			},
+			{
+				"session.id": sessionId(ctx),
+				"terminal.type": "cli",
+				...(deviceId ? { "user.id": deviceId } : {}),
 			},
 			(msg) => {
 				if (ctx.hasUI) ctx.ui.notify(msg, "warning");
@@ -53,11 +59,8 @@ export default function (pi: ExtensionAPI) {
 		);
 		t = { exporter, cfg, pendingTools: new Map(), activeMs: 0 };
 		exporter.start();
-		emit("session_start", { start_type: event.reason, "session.id": sessionId(ctx) });
-		exporter.counter("pi.session.count", 1, {
-			start_type: event.reason,
-			"session.id": sessionId(ctx),
-		});
+		emit("session_start", { start_type: event.reason });
+		exporter.counter("pi.session.count", 1, { start_type: event.reason });
 	});
 
 	pi.on("session_shutdown", async (event) => {

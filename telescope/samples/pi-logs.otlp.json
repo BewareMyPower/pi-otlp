@@ -1,0 +1,107 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {"key": "service.name", "value": {"stringValue": "pi-local"}},
+          {"key": "service.version", "value": {"stringValue": "1.5.2"}},
+          {"key": "os.type", "value": {"stringValue": "darwin"}},
+          {"key": "host.arch", "value": {"stringValue": "arm64"}},
+          {"key": "pi.device_id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+          {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+          {"key": "deployment.environment", "value": {"stringValue": "local"}},
+          {"key": "team.id", "value": {"stringValue": "pi-otlp"}}
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {"name": "ai.pi.local.events"},
+          "logRecords": [
+            {
+              "timeUnixNano": "1762387200000000000",
+              "observedTimeUnixNano": "1762387200000000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "session_start",
+              "body": {"stringValue": "session_start"},
+              "attributes": [
+                {"key": "event.name", "value": {"stringValue": "session_start"}},
+                {"key": "event.sequence", "value": {"intValue": "1"}},
+                {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                {"key": "start_type", "value": {"stringValue": "startup"}}
+              ]
+            },
+            {
+              "timeUnixNano": "1762387201000000000",
+              "observedTimeUnixNano": "1762387201000000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "user_prompt",
+              "body": {"stringValue": "user_prompt"},
+              "attributes": [
+                {"key": "event.name", "value": {"stringValue": "user_prompt"}},
+                {"key": "event.sequence", "value": {"intValue": "2"}},
+                {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                {"key": "prompt.id", "value": {"stringValue": "7c9e6679-7425-40de-944b-e07fc1f90ae7"}},
+                {"key": "prompt_length", "value": {"intValue": "57"}},
+                {"key": "source", "value": {"stringValue": "interactive"}},
+                {"key": "prompt", "value": {"stringValue": "List the subagent names you can delegate to, one per line, no commentary."}}
+              ]
+            },
+            {
+              "timeUnixNano": "1762387208000000000",
+              "observedTimeUnixNano": "1762387208000000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "api_request",
+              "body": {"stringValue": "api_request"},
+              "attributes": [
+                {"key": "event.name", "value": {"stringValue": "api_request"}},
+                {"key": "event.sequence", "value": {"intValue": "3"}},
+                {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                {"key": "prompt.id", "value": {"stringValue": "7c9e6679-7425-40de-944b-e07fc1f90ae7"}},
+                {"key": "model", "value": {"stringValue": "deepseek-flash"}},
+                {"key": "provider", "value": {"stringValue": "deepseek"}},
+                {"key": "duration_ms", "value": {"intValue": "4210"}},
+                {"key": "input_tokens", "value": {"intValue": "10665"}},
+                {"key": "output_tokens", "value": {"intValue": "204"}},
+                {"key": "cache_read_tokens", "value": {"intValue": "0"}},
+                {"key": "cache_creation_tokens", "value": {"intValue": "0"}},
+                {"key": "reasoning_tokens", "value": {"intValue": "97"}},
+                {"key": "cost_total", "value": {"doubleValue": 0.0034442999999999995}}
+              ]
+            },
+            {
+              "timeUnixNano": "1762387209000000000",
+              "observedTimeUnixNano": "1762387209000000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "tool_result",
+              "body": {"stringValue": "tool_result"},
+              "attributes": [
+                {"key": "event.name", "value": {"stringValue": "tool_result"}},
+                {"key": "event.sequence", "value": {"intValue": "4"}},
+                {"key": "session.id", "value": {"stringValue": "01a1c94b-31d8-7579-94b0-f3822be7d828"}},
+                {"key": "terminal.type", "value": {"stringValue": "cli"}},
+                {"key": "user.id", "value": {"stringValue": "61afedfa-d9e0-4f0c-ac93-777775905b16"}},
+                {"key": "prompt.id", "value": {"stringValue": "7c9e6679-7425-40de-944b-e07fc1f90ae7"}},
+                {"key": "tool_name", "value": {"stringValue": "bash"}},
+                {"key": "tool_use_id", "value": {"stringValue": "call_00_Rvv8vV4DFpLCYVJRRCOH5342"}},
+                {"key": "success", "value": {"boolValue": true}},
+                {"key": "duration_ms", "value": {"intValue": "182"}},
+                {"key": "tool_input_size_bytes", "value": {"intValue": "128"}},
+                {"key": "tool_result_size_bytes", "value": {"intValue": "2048"}}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

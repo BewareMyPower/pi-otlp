@@ -1,0 +1,9 @@
+{
+  "endpoint": "http://localhost:4318",
+  "log_export_interval_ms": 5000,
+  "metric_export_interval_ms": 10000,
+  "resource_attributes": {
+    "team.id": "pi-otlp",
+    "deployment.environment": "local"
+  }
+}
