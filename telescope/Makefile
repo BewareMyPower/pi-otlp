@@ -107,3 +107,9 @@ config-check:
 	TELESCOPE_SCOPEDB_ENDPOINT=$${TELESCOPE_SCOPEDB_ENDPOINT:-https://example.invalid} \
 	TELESCOPE_SCOPEDB_API_KEY=$${TELESCOPE_SCOPEDB_API_KEY:-config-check} \
 	$(COMPOSE) config --quiet
+
+usage-report:
+	$(PYTHON) scripts/session_usage.py report --env-file $(ENV_FILE) $(ARGS)
+
+usage-backfill:
+	$(PYTHON) scripts/session_usage.py backfill --env-file $(ENV_FILE) $(ARGS)

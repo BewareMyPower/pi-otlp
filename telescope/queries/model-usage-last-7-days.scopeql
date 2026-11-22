@@ -1,0 +1,89 @@
+-- Copyright 2026 Yunze Xu
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+-- Token usage per provider/model over the last 7 days.
+-- pi.token.usage datapoints carry attribute_type.
+
+FROM (
+  FROM scopedb.pi_cli.metrics
+  WHERE metric_name = 'pi.token.usage'
+    AND recorded_at >= NOW() - 'PT168H'::interval
+  GROUP BY provider, model
+  AGGREGATE
+    SUM(CASE attribute_type WHEN 'input' THEN value ELSE 0.0 END) AS input_tokens,
+    SUM(CASE attribute_type WHEN 'cacheRead' THEN value ELSE 0.0 END) AS cache_read_tokens,
+    SUM(CASE attribute_type WHEN 'cacheCreation' THEN value ELSE 0.0 END) AS cache_creation_tokens,
+    SUM(CASE attribute_type WHEN 'reasoning' THEN value ELSE 0.0 END) AS reasoning_tokens,
+    SUM(CASE attribute_type WHEN 'output' THEN value ELSE 0.0 END) AS output_tokens
+  ORDER BY
+    input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens DESC,
+    provider, model
+) AS ranked
+SELECT
+  ranked.provider AS provider,
+  ranked.model AS model,
+  IF(
+    ranked.input_tokens >= 1000000.0,
+    CAST(ROUND(ranked.input_tokens / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.input_tokens >= 1000.0,
+      CAST(ROUND(ranked.input_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.input_tokens) AS string)
+    )
+  ) AS input,
+  IF(
+    ranked.cache_read_tokens >= 1000000.0,
+    CAST(ROUND(ranked.cache_read_tokens / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.cache_read_tokens >= 1000.0,
+      CAST(ROUND(ranked.cache_read_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.cache_read_tokens) AS string)
+    )
+  ) AS `cacheRead`,
+  IF(
+    ranked.cache_creation_tokens >= 1000000.0,
+    CAST(ROUND(ranked.cache_creation_tokens / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.cache_creation_tokens >= 1000.0,
+      CAST(ROUND(ranked.cache_creation_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.cache_creation_tokens) AS string)
+    )
+  ) AS `cacheCreation`,
+  IF(
+    ranked.reasoning_tokens >= 1000000.0,
+    CAST(ROUND(ranked.reasoning_tokens / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.reasoning_tokens >= 1000.0,
+      CAST(ROUND(ranked.reasoning_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.reasoning_tokens) AS string)
+    )
+  ) AS reasoning,
+  IF(
+    ranked.output_tokens >= 1000000.0,
+    CAST(ROUND(ranked.output_tokens / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.output_tokens >= 1000.0,
+      CAST(ROUND(ranked.output_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.output_tokens) AS string)
+    )
+  ) AS output,
+  IF(
+    ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens >= 1000000.0,
+    CAST(ROUND((ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) / 100000.0) / 10.0 AS string) || 'M',
+    IF(
+      ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens >= 1000.0,
+      CAST(ROUND((ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) AS string)
+    )
+  ) AS total
