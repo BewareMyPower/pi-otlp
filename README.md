@@ -1,98 +1,98 @@
 # pi-otlp
 
-pi CLI 的 OpenTelemetry 导出扩展：把 pi session 的事件和指标以 **OTLP/HTTP JSON** 发到任意 OTLP collector；配套 `telescope/` 子目录提供经 [Telescope](https://github.com/scopedb/telescope) 写入 ScopeDB Cloud 的完整部署。
+An OpenTelemetry exporter extension for the pi CLI: ships session events and metrics over **OTLP/HTTP JSON** to any OTLP collector. The `telescope/` directory adds a complete deployment that lands the data in ScopeDB Cloud via [Telescope](https://github.com/scopedb/telescope).
 
 ```text
 pi (extension)
-  ├─ logs signal    --/v1/logs-->    OTLP collector (或 Telescope -> scopedb.pi_cli.events)
-  └─ metrics signal --/v1/metrics--> OTLP collector (或 Telescope -> scopedb.pi_cli.metrics)
+  ├─ logs signal    --/v1/logs-->    OTLP collector (or Telescope -> scopedb.pi_cli.events)
+  └─ metrics signal --/v1/metrics--> OTLP collector (or Telescope -> scopedb.pi_cli.metrics)
 ```
 
-设计参考 Devin CLI 的 OTLP 实现（`devin.session.*` 指标体系 + 事件日志），事件模型按 pi extension 生命周期一一映射。
+Modeled on Devin CLI's OTLP implementation (the `devin.session.*` metric set plus event logs), with the event model mapped one-to-one onto the pi extension lifecycle.
 
-## 仓库结构
+## Repository layout
 
 ```text
-src/            扩展源码
-  index.ts      pi extension 入口：session/agent/tool 事件接线、指标采集
-  otlp.ts       OTLP/HTTP JSON exporter（logs 批量 + metrics delta 聚合 + flush）
-  config.ts     ~/.pi/agent/pi-otlp.json + OTEL_EXPORTER_OTLP_* 环境变量解析
-  metrics.ts    delta temporality 计数器/直方图内存聚合
-telescope/      Telescope -> ScopeDB 部署（映射、catalog 建表、compose、样例）
-pi/             扩展配置文件示例
-package.json    pi package 声明（pi.extensions -> src/index.ts）
+src/            Extension source
+  index.ts      Extension entry: session/agent/tool event wiring, metric collection
+  otlp.ts       OTLP/HTTP JSON exporter (log batching, delta metric aggregation, flush)
+  config.ts     ~/.pi/agent/pi-otlp.json + OTEL_EXPORTER_OTLP_* env resolution
+  metrics.ts    In-memory delta-temporality counter/histogram aggregation
+telescope/      Telescope -> ScopeDB deployment (mapping, catalog DDL, compose, samples)
+pi/             Extension config template
+package.json    pi package manifest (pi.extensions -> src/index.ts)
 ```
 
-## 安装为 pi 扩展
+## Install as a pi extension
 
-任选其一：
+Pick one:
 
 ```jsonc
 // ~/.pi/agent/settings.json
 {
-  "packages": ["<本仓库绝对路径>"]        // 方式一：作为 pi package
-  // "extensions": ["<本仓库绝对路径>/src/index.ts"]  // 方式二：直接挂入口文件
+  "packages": ["<absolute path to this repo>"]           // Option 1: as a pi package
+  // "extensions": ["<absolute path>/src/index.ts"]      // Option 2: direct entry file
 }
 ```
 
-项目级：放 `.pi/extensions/` 下。加载后 `/reload` 可热更新。
+Project-local: place under `.pi/extensions/`. Once loaded, `/reload` hot-reloads it.
 
-## 配置
+## Configuration
 
-`~/.pi/agent/pi-otlp.json`（参考 `pi/pi-otlp.example.json`）：
+`~/.pi/agent/pi-otlp.json` (see `pi/pi-otlp.example.json`):
 
 ```jsonc
 {
-  "enabled": true,                       // 总开关
-  "endpoint": "http://localhost:4318",   // 共享 base，自动拼 /v1/logs /v1/metrics
-  // "logs_endpoint": "...",            // 单信号完整 URL（不设则不导出该信号）
+  "enabled": true,                       // master switch
+  "endpoint": "http://localhost:4318",   // shared base; appends /v1/logs and /v1/metrics
+  // "logs_endpoint": "...",            // full per-signal URL (unset = signal disabled)
   // "metrics_endpoint": "...",
-  "headers": {},                         // 共享 HTTP 头（鉴权等）
+  "headers": {},                         // shared HTTP headers (auth etc.)
   // "logs_headers": {}, "metrics_headers": {},
   "resource_attributes": { "team.id": "x", "deployment.environment": "local" },
   "timeout_ms": 10000,                   // 1s-60s
   "log_export_interval_ms": 5000,        // 1s-60s
   "metric_export_interval_ms": 60000,    // 1s-1h
-  "disable_user_prompt_logging": false,  // true = 不带 prompt/response 文本
-  "disable_tool_logging": false          // true = 不带 tool_input/error 文本
+  "disable_user_prompt_logging": false,  // true = omit prompt/response text
+  "disable_tool_logging": false          // true = omit tool_input/error text
 }
 ```
 
-环境变量覆盖（仅覆盖，不单独激活）：
-`OTEL_EXPORTER_OTLP_{ENDPOINT,HEADERS,TIMEOUT}` 及 `_{LOGS,METRICS}_` 单信号变体；
-`OTEL_LOG_USER_PROMPTS=0`、`OTEL_LOG_TOOL_DETAILS=0` 只能关闭内容字段。
+Environment overrides (override only — they do not activate export alone):
+`OTEL_EXPORTER_OTLP_{ENDPOINT,HEADERS,TIMEOUT}` plus per-signal `_{LOGS,METRICS}_` variants;
+`OTEL_LOG_USER_PROMPTS=0` and `OTEL_LOG_TOOL_DETAILS=0` can only turn content fields off.
 
-只要解析出至少一个 endpoint 即激活；导出失败不阻塞会话，session 结束时 flush。
+Export activates once at least one endpoint resolves. Failures never block the session; pending data flushes on session end.
 
-## 导出内容
+## What it exports
 
-**事件**（logs，scope `ai.pi.local.events`）：`session_start`、`user_prompt`、`api_request`/`api_error`（model/provider/duration_ms/五类 token/cost）、`assistant_response`、`tool_decision`、`tool_result`（success/duration/尺寸/error_type）、`compaction`、`model_change`、`thinking_level_change`、`session_end`。由 `session.id` + `prompt.id` + `tool_use_id` 关联。
+**Events** (logs, scope `ai.pi.local.events`): `session_start`, `user_prompt`, `api_request`/`api_error` (model/provider/duration_ms/five token kinds/cost), `assistant_response`, `tool_decision`, `tool_result` (success/duration/sizes/error_type), `compaction`, `model_change`, `thinking_level_change`, `session_end`. Correlated by `session.id` + `prompt.id` + `tool_use_id`.
 
-**指标**（metrics，scope `ai.pi.local`，delta temporality）：
+**Metrics** (metrics, scope `ai.pi.local`, delta temporality):
 
-| 指标 | 说明 |
+| Metric | Description |
 |---|---|
-| `pi.session.count` | 会话启动 {start_type} |
-| `pi.token.usage` | token 用量 {model, provider, type: input/output/cacheRead/cacheCreation/reasoning} |
-| `pi.tool.call.count` | 工具调用 {tool_name, result} |
-| `pi.tool.duration` | 工具耗时直方图 {tool_name} |
-| `pi.model.request.duration` | 模型请求耗时直方图 {model, provider} |
-| `pi.cost.total` | 估算成本（USD）{model, provider} |
-| `pi.lines_of_code.count` | edit 工具 patch 增删行 {type} |
-| `pi.commit.count` / `pi.pull_request.count` | bash 中检测成功 git commit / pr create |
-| `pi.active_time.total` | turn 处理秒数 |
-| `pi.compaction.count` | 压缩 {reason} |
+| `pi.session.count` | Sessions started {start_type} |
+| `pi.token.usage` | Token usage {model, provider, type: input/output/cacheRead/cacheCreation/reasoning} |
+| `pi.tool.call.count` | Tool calls {tool_name, result} |
+| `pi.tool.duration` | Tool latency histogram {tool_name} |
+| `pi.model.request.duration` | Model request latency histogram {model, provider} |
+| `pi.cost.total` | Estimated cost in USD {model, provider} |
+| `pi.lines_of_code.count` | Lines added/removed parsed from edit patch {type} |
+| `pi.commit.count` / `pi.pull_request.count` | Successful `git commit` / `gh pr create` in bash |
+| `pi.active_time.total` | Seconds spent processing turns |
+| `pi.compaction.count` | Compactions {reason} |
 
-Resource：`service.name=pi-local`、`service.version`、`os.type`、`host.arch`、`pi.device_id`、`user.id`、自定义 `resource_attributes`。所有事件/datapoint 另带 `session.id`、`terminal.type=cli`、`user.id`。
+Resource: `service.name=pi-local`, `service.version`, `os.type`, `host.arch`, `pi.device_id`, `user.id`, plus custom `resource_attributes`. Every event and datapoint also carries `session.id`, `terminal.type=cli`, and `user.id`.
 
-## 推到线上 ScopeDB
+## Ship to ScopeDB
 
-见 [`telescope/README.md`](telescope/README.md)：建表 → `make up` 起接收器 → `make verify` 探针 → 数据落 `scopedb.pi_cli.{metrics,events}`。
+See [`telescope/README.md`](telescope/README.md): create tables -> `make up` -> `make verify` -> rows land in `scopedb.pi_cli.{metrics,events}`.
 
-## 开发
+## Development
 
 ```bash
 npm install
 npm run typecheck    # tsc --noEmit
-cd telescope && make preview   # 用样例离线预览映射（需 Docker）
+cd telescope && make preview   # Offline mapping preview from samples (requires Docker)
 ```

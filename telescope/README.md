@@ -1,52 +1,52 @@
 # pi-otlp → Telescope → ScopeDB
 
-将 pi CLI（pi-otlp 扩展）的 OTLP 事件和指标经本地 Telescope 接收器写入 ScopeDB Cloud。
+Ship pi CLI telemetry (from the pi-otlp extension) through a local Telescope OTLP receiver into ScopeDB Cloud.
 
 ```text
 pi (extension) --OTLP/HTTP JSON--> Telescope :4318 --ScopeDB append--> scopedb.pi_cli.{metrics,events}
 ```
 
-两个信号都启用：`metrics` → `scopedb.pi_cli.metrics`，`logs`（事件流）→ `scopedb.pi_cli.events`。映射见 `telescope.yaml`；参考实现为 devin-metrics。
+Both signals are enabled: `metrics` → `scopedb.pi_cli.metrics`, `logs` (the event stream) → `scopedb.pi_cli.events`. See `telescope.yaml` for the mapping; modeled on the devin-metrics project.
 
-## 前置条件
+## Prerequisites
 
 - Docker / Docker Compose
-- Python 3（Catalog API 脚本用）
-- ScopeDB Cloud workspace 数据面 endpoint + API key：
+- Python 3 (for the Catalog API helper)
+- A ScopeDB Cloud workspace data-plane endpoint and API key:
 
 ```bash
 scope workspace get
 scope api-key create pi-otlp --expires-in 720h
 ```
 
-- pi 已加载 pi-otlp 扩展（见仓库根目录 package.json 的 `pi.extensions` 或 `settings.json` 的 `packages`/`extensions`）
+- The pi-otlp extension loaded in pi (see `pi.extensions` in the repo `package.json`, or `packages`/`extensions` in `settings.json`)
 
-## 建表（Catalog API）
+## Create the tables (Catalog API)
 
 ```bash
-cp .env.example .env     # 填 TELESCOPE_SCOPEDB_ENDPOINT / TELESCOPE_SCOPEDB_API_KEY
+cp .env.example .env     # Set TELESCOPE_SCOPEDB_ENDPOINT / TELESCOPE_SCOPEDB_API_KEY
 make config-check
-make plan                # dry-run 预览 catalog/pi-cli.schema.json -> catalog-plan.json
-make catalog-apply       # 提交建 scopedb.pi_cli schema（metrics + events 两表）
-make validate            # 用线上 catalog 校验 telescope.yaml 映射
+make plan                # Dry-run preview of catalog/pi-cli.schema.json -> catalog-plan.json
+make catalog-apply       # Apply: creates the scopedb.pi_cli schema (metrics + events tables)
+make validate            # Validate telescope.yaml mapping against the live catalog
 ```
 
-catalog 定义是整体替换：schema 定义拥有 `pi_cli` 下所有表和视图。预览报 `destructive: true` 时确认后再 `ALLOW_DESTRUCTIVE=1 make catalog-apply`。
+Catalog definitions are complete replacements: the schema definition owns every table and view in `pi_cli`. If the preview reports `destructive: true`, review it carefully and rerun with `ALLOW_DESTRUCTIVE=1 make catalog-apply` only when data loss is intended.
 
-## 启动接收器
+## Start the receiver
 
 ```bash
 make up
 make status
-make verify         # metrics 探针
-make verify-logs    # logs 探针
+make verify         # metrics probe
+make verify-logs    # logs probe
 ```
 
-Telescope OTLP/HTTP 端点为 `http://localhost:4318`；pi 扩展 POST 到 `/v1/logs` 和 `/v1/metrics`。gRPC 4317 容器内可用但默认不发布。
+The Telescope OTLP/HTTP endpoint is `http://localhost:4318`; the extension posts to `/v1/logs` and `/v1/metrics`. The gRPC port 4317 is available inside the container but not published by default.
 
-## 配置 pi 扩展
+## Configure the extension
 
-把 `../pi/pi-otlp.example.json` 复制为 `~/.pi/agent/pi-otlp.json`：
+Copy `../pi/pi-otlp.example.json` to `~/.pi/agent/pi-otlp.json`:
 
 ```json
 {
@@ -60,41 +60,41 @@ Telescope OTLP/HTTP 端点为 `http://localhost:4318`；pi 扩展 POST 到 `/v1/
 }
 ```
 
-远程部署时把 `endpoint` 改成 `http://<host>:4318`，并设 `TELESCOPE_OTLP_HTTP_BIND=0.0.0.0`（仅限可信网络或 TLS 代理后）。也可用 `OTEL_EXPORTER_OTLP_*` 环境变量覆盖。
+For a remote Telescope, change `endpoint` to `http://<host>:4318` and set `TELESCOPE_OTLP_HTTP_BIND=0.0.0.0` (trusted networks or behind a TLS/authenticated proxy only). `OTEL_EXPORTER_OTLP_*` environment variables override the config file.
 
-## 数据落点
+## Where data lands
 
-- `scopedb.pi_cli.metrics`：每个指标 data point 一行，列含 `metric_name/value/int_value/double_value/distribution` + `model/provider/tool_name/result/attribute_type` + `session_id/user_id/device_id`。
-- `scopedb.pi_cli.events`：每条日志记录一行，`event_name` ∈ `session_start/user_prompt/api_request/api_error/assistant_response/tool_decision/tool_result/compaction/model_change/thinking_level_change/session_end`，用 `session_id + prompt_id + tool_use_id` 关联；`record_attributes` 保留全部原始属性。
+- `scopedb.pi_cli.metrics`: one row per metric data point — `metric_name/value/int_value/double_value/distribution` + dimensions `model/provider/tool_name/result/attribute_type` + identity `session_id/user_id/device_id`.
+- `scopedb.pi_cli.events`: one row per log record — `event_name` ∈ `session_start/user_prompt/api_request/api_error/assistant_response/tool_decision/tool_result/compaction/model_change/thinking_level_change/session_end`, correlated by `session_id + prompt_id + tool_use_id`; `record_attributes` keeps every raw attribute.
 
-示例：
+Examples:
 
 ```bash
 make query Q="FROM scopedb.pi_cli.metrics WHERE metric_name = 'pi.token.usage' SELECT recorded_at, model, attribute_type, value LIMIT 20"
 make query Q="FROM scopedb.pi_cli.events WHERE event_name = 'api_request' SELECT recorded_at, model, input_tokens, output_tokens, duration_ms LIMIT 20"
 ```
 
-计数器为 OTLP delta temporality，聚合时注意 delta 语义。
+Counters use OTLP delta temporality — keep delta semantics when aggregating.
 
-## 本地预览（无需 ScopeDB 凭证）
+## Local preview (no credentials needed)
 
 ```bash
-make preview    # 用 samples/ 下两份样例预览 metrics + logs 映射产物
-make inspect    # 列出样例中的 OTLP selector
+make preview    # Preview rows produced from the bundled metrics + logs samples
+make inspect    # List the OTLP selectors present in the samples
 ```
 
-## 运维
+## Operations
 
 ```bash
-make logs       # 跟踪容器日志
-make status     # received / written / queued / dropped / ambiguous
-make capture    # 抓取最近 100 个数据点调试映射
+make logs       # Follow Telescope container logs
+make status     # received / written / queued / dropped / ambiguous counters
+make capture    # Capture the latest 100 data points for mapping debug
 curl -s http://127.0.0.1:18080/v1/ingestion/status
 ```
 
-## 安全说明
+## Security notes
 
-- `.env` 含 API key，已被 git 忽略；禁止提交真实值。
-- OTLP 接收器为明文 HTTP，仅限可信网络；远程部署放到 TLS/认证代理后。
-- `/healthz`、`/readyz`、`/v1/ingestion/status`、`/metrics` 无鉴权，Compose 默认绑 `127.0.0.1:18080`。
-- 事件默认含 prompt/response/tool_input 文本——在 `pi-otlp.json` 设 `disable_user_prompt_logging`/`disable_tool_logging` 可关闭内容字段（长度/计数仍保留）。
+- `.env` contains the API key and is git-ignored; never commit the real value.
+- The OTLP receiver is plaintext HTTP — trusted networks only; put remote deployments behind a TLS/authenticated proxy.
+- `/healthz`, `/readyz`, `/v1/ingestion/status`, and `/metrics` have no authentication; Compose binds them to `127.0.0.1:18080` by default.
+- Events include prompt/response/tool_input text by default — set `disable_user_prompt_logging`/`disable_tool_logging` in `pi-otlp.json` to drop content fields (lengths and counters still export).
