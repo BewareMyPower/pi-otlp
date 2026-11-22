@@ -6,7 +6,6 @@ interface CounterPoint {
 	unit?: string;
 	value: number;
 	attrs: MetricAttrs;
-	isDouble: boolean;
 }
 
 interface HistogramPoint {
@@ -34,13 +33,7 @@ export class Metrics {
 		if (existing) {
 			existing.value += value;
 		} else {
-			this.counters.set(k, {
-				name,
-				unit,
-				value,
-				attrs,
-				isDouble: !Number.isInteger(value),
-			});
+			this.counters.set(k, { name, unit, value, attrs });
 		}
 	}
 
@@ -93,9 +86,7 @@ export class Metrics {
 						attributes: toOtlpAttributes(p.attrs),
 						startTimeUnixNano,
 						timeUnixNano,
-						...(p.isDouble
-							? { asDouble: p.value }
-							: { asInt: String(Math.trunc(p.value)) }),
+						...(Number.isInteger(p.value) ? { asInt: String(p.value) } : { asDouble: p.value }),
 					})),
 				},
 			});

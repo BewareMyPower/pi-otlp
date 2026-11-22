@@ -26,6 +26,8 @@ export class OtlpExporter {
 	private sequence = 0;
 	private logTimer?: NodeJS.Timeout;
 	private metricTimer?: NodeJS.Timeout;
+	private metricFlush?: Promise<void>;
+	private pendingMetrics?: unknown[];
 	private failedNotified = false;
 
 	constructor(
@@ -115,8 +117,9 @@ export class OtlpExporter {
 	}
 
 	async flushMetrics(): Promise<void> {
-		if (!this.metricsEnabled || this.metrics.empty) return;
-		const metrics = this.metrics.collect();
+		if (this.metricFlush) return this.metricFlush;
+		if (!this.metricsEnabled || (!this.pendingMetrics && this.metrics.empty)) return;
+		const metrics = this.pendingMetrics ??= this.metrics.collect();
 		const payload = {
 			resourceMetrics: [
 				{
@@ -125,17 +128,29 @@ export class OtlpExporter {
 				},
 			],
 		};
-		try {
-			await this.post(this.cfg.metricsEndpoint!, this.cfg.metricsHeaders, payload);
-		} catch (e) {
-			this.noteFailure(`pi-otlp: metrics export failed: ${errMsg(e)}`);
-		}
+		this.metricFlush = this.post(this.cfg.metricsEndpoint!, this.cfg.metricsHeaders, payload)
+			.then(
+				() => { this.pendingMetrics = undefined; },
+				(e) => { this.noteFailure(`pi-otlp: metrics export failed: ${errMsg(e)}`); },
+			)
+			.finally(() => { this.metricFlush = undefined; });
+		return this.metricFlush;
 	}
 
 	async shutdown(): Promise<void> {
 		if (this.logTimer) clearInterval(this.logTimer);
 		if (this.metricTimer) clearInterval(this.metricTimer);
-		await Promise.allSettled([this.flushLogs(), this.flushMetrics()]);
+		await Promise.allSettled([this.flushLogs(), this.drainMetrics()]);
+	}
+
+	private async drainMetrics(): Promise<void> {
+		if (!this.metricsEnabled) return;
+		await this.metricFlush;
+		let retries = 1;
+		while (this.pendingMetrics || !this.metrics.empty) {
+			await this.flushMetrics();
+			if (this.pendingMetrics && retries-- === 0) break;
+		}
 	}
 
 	private async post(url: string, headers: Record<string, string>, body: unknown) {

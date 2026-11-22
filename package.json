@@ -8,6 +8,7 @@
 		"extensions": ["./src/index.ts"]
 	},
 	"scripts": {
+		"test": "node --experimental-transform-types --test",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
