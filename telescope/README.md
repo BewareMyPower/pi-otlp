@@ -101,7 +101,7 @@ It records the published default-tier rates as of 2026-11-24:
 
 The estimate has limits worth knowing: it is a point-in-time snapshot, uses the published token rate rather than promotional
 free periods, ignores long-context tiers and later price changes (Gemini 4 Carbon rises to $4/$0.20/$20 on 2026-12-01),
-and does not bill reasoning again because `output` already includes those tokens.
+and does not show or bill reasoning separately because `output` already includes those tokens.
 
 ## Local preview (no credentials needed)
 

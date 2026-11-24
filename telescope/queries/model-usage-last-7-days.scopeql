@@ -15,7 +15,7 @@
 -- Token usage and estimated API cost per provider/model over the last 7 days.
 --
 -- pi.token.usage datapoints carry attribute_type. `output` already includes the
--- reasoning tokens, so reasoning is not billed a second time.
+-- reasoning tokens, so reasoning is neither shown nor billed separately.
 --
 -- Prices are USD per 1M tokens as of 2026-11-24, for the default (non-long-context)
 -- tier and the published token rate rather than promotional free periods. cache_write
@@ -91,7 +91,6 @@ SELECT
   usage.input_tokens AS input_tokens,
   usage.cache_read_tokens AS cache_read_tokens,
   usage.cache_creation_tokens AS cache_creation_tokens,
-  usage.reasoning_tokens AS reasoning_tokens,
   usage.output_tokens AS output_tokens,
   (
     usage.input_tokens * prices.input_price
@@ -99,6 +98,9 @@ SELECT
     + usage.cache_creation_tokens * prices.cache_write_price
     + usage.output_tokens * prices.output_price
   ) / 1000000.0 AS cost_usd
+ORDER BY
+  input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens DESC,
+  provider, model
 SELECT
   provider AS provider,
   model AS model,
@@ -130,15 +132,6 @@ SELECT
     )
   ) AS `cacheCreation`,
   IF(
-    reasoning_tokens >= 1000000.0,
-    CAST(ROUND(reasoning_tokens / 100000.0) / 10.0 AS string) || 'M',
-    IF(
-      reasoning_tokens >= 1000.0,
-      CAST(ROUND(reasoning_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(reasoning_tokens) AS string)
-    )
-  ) AS reasoning,
-  IF(
     output_tokens >= 1000000.0,
     CAST(ROUND(output_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
@@ -148,16 +141,12 @@ SELECT
     )
   ) AS output,
   IF(
-    input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens >= 1000000.0,
-    CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) / 100000.0) / 10.0 AS string) || 'M',
+    input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens >= 1000000.0,
+    CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens) / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens >= 1000.0,
-      CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) AS string)
+      input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens >= 1000.0,
+      CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens) / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(input_tokens + cache_read_tokens + cache_creation_tokens + output_tokens) AS string)
     )
   ) AS total,
-  input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens AS total_tokens,
   ROUND(cost_usd * 100.0) / 100.0 AS cost_usd
-ORDER BY
-  total_tokens DESC,
-  provider, model
