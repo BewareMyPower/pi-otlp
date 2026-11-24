@@ -76,6 +76,33 @@ make query Q="FROM scopedb.pi_cli.events WHERE event_name = 'api_request' SELECT
 
 Counters use OTLP delta temporality — keep delta semantics when aggregating.
 
+## Token usage and estimated cost
+
+[`queries/model-usage-last-7-days.scopeql`](queries/model-usage-last-7-days.scopeql) groups token usage by provider/model and adds
+`cost_usd`, the estimated API cost of those tokens:
+
+```bash
+make query Q="$(cat queries/model-usage-last-7-days.scopeql)"
+```
+
+The price table is the `VALUES` block inside the query: USD per 1M tokens for input, cache read, cache write, and output.
+It records the published default-tier rates as of 2026-11-24:
+
+| Source | Models | Notes |
+|---|---|---|
+| [OpenAI](https://openai.com/api/pricing/) | `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6-luna` | No separate cache-write rate |
+| [GitHub Copilot](https://docs.github.com/copilot/reference/copilot-billing/models-and-pricing) | `mai-code-2`, `mai-code-2-flash`, `claude-sonnet-5.5`, `gpt-6-luna`, `gpt-6.1-terra`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gpt-5.6-luna` | AI-credit rates (1 credit = $0.01) |
+| [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) | `deepseek-flash`, `deepseek-v4-pro` | Mean of the peak and off-peak rates |
+| [Devin](https://docs.devin.ai/desktop/models) | `swe-2`, `swe-2-flash`, `gemini-4-carbon`, `deepseek-v4-1-flash-1017` | List token rates, not plan quotas or promotions |
+| opencode | `grok-4.6`, `deepseek-v4-flash-free`, `mimo-v2.5-free` | Free tiers are $0 |
+
+`magpie` is a gateway: its model names are `<provider>/<model>`, so the query prices them under the prefix
+(`magpie/devin/swe-2` uses the `devin` rate). A model with no price row reports a NULL `cost_usd`.
+
+The estimate has limits worth knowing: it is a point-in-time snapshot, uses the published token rate rather than promotional
+free periods, ignores long-context tiers and later price changes (Gemini 4 Carbon rises to $4/$0.20/$20 on 2026-12-01),
+and does not bill reasoning again because `output` already includes those tokens.
+
 ## Local preview (no credentials needed)
 
 ```bash

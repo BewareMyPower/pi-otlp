@@ -12,8 +12,16 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
--- Token usage per provider/model over the last 7 days.
--- pi.token.usage datapoints carry attribute_type.
+-- Token usage and estimated API cost per provider/model over the last 7 days.
+--
+-- pi.token.usage datapoints carry attribute_type. `output` already includes the
+-- reasoning tokens, so reasoning is not billed a second time.
+--
+-- Prices are USD per 1M tokens as of 2026-11-24, for the default (non-long-context)
+-- tier and the published token rate rather than promotional free periods. cache_write
+-- is 0 where the provider bills no separate cache-write rate. A model without a price
+-- row reports a NULL cost. magpie is a gateway whose model names are "<provider>/<model>",
+-- so the prefix is the priced provider.
 
 FROM (
   FROM scopedb.pi_cli.metrics
@@ -26,64 +34,130 @@ FROM (
     SUM(CASE attribute_type WHEN 'cacheCreation' THEN value ELSE 0.0 END) AS cache_creation_tokens,
     SUM(CASE attribute_type WHEN 'reasoning' THEN value ELSE 0.0 END) AS reasoning_tokens,
     SUM(CASE attribute_type WHEN 'output' THEN value ELSE 0.0 END) AS output_tokens
-  ORDER BY
-    input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens DESC,
-    provider, model
-) AS ranked
+  SELECT
+    provider,
+    model,
+    input_tokens,
+    cache_read_tokens,
+    cache_creation_tokens,
+    reasoning_tokens,
+    output_tokens,
+    CASE provider WHEN 'magpie' THEN split(model, separator => '/')[0]::string ELSE provider END AS price_provider,
+    CASE provider WHEN 'magpie' THEN split(model, separator => '/')[1]::string ELSE model END AS price_model
+) AS usage
+LEFT JOIN (
+  -- OpenAI: https://openai.com/api/pricing/
+  -- DeepSeek: https://api-docs.deepseek.com/quick_start/pricing (mean of peak and off-peak;
+  --   deepseek-v4-flash is retired and billed at the deepseek-flash rate)
+  -- GitHub Copilot: https://docs.github.com/copilot/reference/copilot-billing/models-and-pricing
+  -- Devin: https://docs.devin.ai/desktop/models (list token rates, not plan quotas)
+  -- opencode: free tiers are $0; grok-4.6 uses the Copilot-published xAI rates
+  VALUES
+    ('openai', 'gpt-6.2-sol', 2.0, 0.1, 0.0, 10.0),
+    ('openai', 'gpt-6.2-astra', 8.0, 0.4, 0.0, 40.0),
+    ('openai', 'gpt-6-luna', 0.1, 0.01, 0.0, 0.5),
+    ('deepseek', 'deepseek-flash', 0.225, 0.0045, 0.0, 0.9),
+    ('deepseek', 'deepseek-v4-flash', 0.225, 0.0045, 0.0, 0.9),
+    ('deepseek', 'deepseek-v4-pro', 0.99, 0.033, 0.0, 2.97),
+    ('github-copilot', 'mai-code-2', 0.5, 0.025, 0.0, 2.5),
+    ('github-copilot', 'mai-code-2-flash', 0.05, 0.005, 0.0, 0.25),
+    ('github-copilot', 'claude-sonnet-5.5', 2.0, 0.1, 2.5, 10.0),
+    ('github-copilot', 'gpt-6-luna', 0.1, 0.01, 0.125, 0.5),
+    ('github-copilot', 'gpt-6.1-terra', 1.0, 0.05, 1.25, 5.0),
+    ('github-copilot', 'gemini-4-hydrogen', 1.5, 0.075, 0.0, 7.5),
+    ('github-copilot', 'gemini-3.8-flash', 0.75, 0.075, 0.0, 3.75),
+    ('github-copilot', 'gpt-5.6-luna', 0.2, 0.02, 0.25, 1.2),
+    ('copilot', 'mai-code-2', 0.5, 0.025, 0.0, 2.5),
+    ('devin', 'swe-2', 3.0, 0.3, 0.0, 15.0),
+    ('devin', 'swe-2-flash', 0.1, 0.01, 0.125, 0.5),
+    ('devin', 'gemini-4-carbon', 2.0, 0.1, 0.0, 10.0),
+    ('devin', 'deepseek-v4-1-flash-1017', 0.225, 0.0045, 0.0, 0.9),
+    ('devin', 'deepseek-v4-flash', 0.225, 0.0045, 0.0, 0.9),
+    ('opencode', 'grok-4.6', 2.0, 0.5, 0.0, 6.0),
+    ('opencode', 'deepseek-v4-flash-free', 0.0, 0.0, 0.0, 0.0),
+    ('opencode', 'mimo-v2.5-free', 0.0, 0.0, 0.0, 0.0)
+  SELECT
+    $0 AS provider,
+    $1 AS model,
+    $2::float AS input_price,
+    $3::float AS cache_read_price,
+    $4::float AS cache_write_price,
+    $5::float AS output_price
+) AS prices
+  ON usage.price_provider = prices.provider AND usage.price_model = prices.model
 SELECT
-  ranked.provider AS provider,
-  ranked.model AS model,
+  usage.provider AS provider,
+  usage.model AS model,
+  usage.input_tokens AS input_tokens,
+  usage.cache_read_tokens AS cache_read_tokens,
+  usage.cache_creation_tokens AS cache_creation_tokens,
+  usage.reasoning_tokens AS reasoning_tokens,
+  usage.output_tokens AS output_tokens,
+  (
+    usage.input_tokens * prices.input_price
+    + usage.cache_read_tokens * prices.cache_read_price
+    + usage.cache_creation_tokens * prices.cache_write_price
+    + usage.output_tokens * prices.output_price
+  ) / 1000000.0 AS cost_usd
+SELECT
+  provider AS provider,
+  model AS model,
   IF(
-    ranked.input_tokens >= 1000000.0,
-    CAST(ROUND(ranked.input_tokens / 100000.0) / 10.0 AS string) || 'M',
+    input_tokens >= 1000000.0,
+    CAST(ROUND(input_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.input_tokens >= 1000.0,
-      CAST(ROUND(ranked.input_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.input_tokens) AS string)
+      input_tokens >= 1000.0,
+      CAST(ROUND(input_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(input_tokens) AS string)
     )
   ) AS input,
   IF(
-    ranked.cache_read_tokens >= 1000000.0,
-    CAST(ROUND(ranked.cache_read_tokens / 100000.0) / 10.0 AS string) || 'M',
+    cache_read_tokens >= 1000000.0,
+    CAST(ROUND(cache_read_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.cache_read_tokens >= 1000.0,
-      CAST(ROUND(ranked.cache_read_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.cache_read_tokens) AS string)
+      cache_read_tokens >= 1000.0,
+      CAST(ROUND(cache_read_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(cache_read_tokens) AS string)
     )
   ) AS `cacheRead`,
   IF(
-    ranked.cache_creation_tokens >= 1000000.0,
-    CAST(ROUND(ranked.cache_creation_tokens / 100000.0) / 10.0 AS string) || 'M',
+    cache_creation_tokens >= 1000000.0,
+    CAST(ROUND(cache_creation_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.cache_creation_tokens >= 1000.0,
-      CAST(ROUND(ranked.cache_creation_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.cache_creation_tokens) AS string)
+      cache_creation_tokens >= 1000.0,
+      CAST(ROUND(cache_creation_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(cache_creation_tokens) AS string)
     )
   ) AS `cacheCreation`,
   IF(
-    ranked.reasoning_tokens >= 1000000.0,
-    CAST(ROUND(ranked.reasoning_tokens / 100000.0) / 10.0 AS string) || 'M',
+    reasoning_tokens >= 1000000.0,
+    CAST(ROUND(reasoning_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.reasoning_tokens >= 1000.0,
-      CAST(ROUND(ranked.reasoning_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.reasoning_tokens) AS string)
+      reasoning_tokens >= 1000.0,
+      CAST(ROUND(reasoning_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(reasoning_tokens) AS string)
     )
   ) AS reasoning,
   IF(
-    ranked.output_tokens >= 1000000.0,
-    CAST(ROUND(ranked.output_tokens / 100000.0) / 10.0 AS string) || 'M',
+    output_tokens >= 1000000.0,
+    CAST(ROUND(output_tokens / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.output_tokens >= 1000.0,
-      CAST(ROUND(ranked.output_tokens / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.output_tokens) AS string)
+      output_tokens >= 1000.0,
+      CAST(ROUND(output_tokens / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(output_tokens) AS string)
     )
   ) AS output,
   IF(
-    ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens >= 1000000.0,
-    CAST(ROUND((ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) / 100000.0) / 10.0 AS string) || 'M',
+    input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens >= 1000000.0,
+    CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) / 100000.0) / 10.0 AS string) || 'M',
     IF(
-      ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens >= 1000.0,
-      CAST(ROUND((ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) / 100.0) / 10.0 AS string) || 'K',
-      CAST(ROUND(ranked.input_tokens + ranked.cache_read_tokens + ranked.cache_creation_tokens + ranked.reasoning_tokens + ranked.output_tokens) AS string)
+      input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens >= 1000.0,
+      CAST(ROUND((input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) / 100.0) / 10.0 AS string) || 'K',
+      CAST(ROUND(input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens) AS string)
     )
-  ) AS total
+  ) AS total,
+  input_tokens + cache_read_tokens + cache_creation_tokens + reasoning_tokens + output_tokens AS total_tokens,
+  ROUND(cost_usd * 100.0) / 100.0 AS cost_usd
+ORDER BY
+  total_tokens DESC,
+  provider, model
