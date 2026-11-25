@@ -69,6 +69,7 @@ LEFT JOIN (
     ('github-copilot', 'gpt-5.6-luna', 0.2, 0.02, 0.25, 1.2),
     ('copilot', 'mai-code-2', 0.5, 0.025, 0.0, 2.5),
     ('devin', 'swe-2', 3.0, 0.3, 0.0, 15.0),
+    ('devin', 'swe-2-1', 2.0, 0.2, 0.0, 10.0),
     ('devin', 'swe-2-flash', 0.1, 0.01, 0.125, 0.5),
     ('devin', 'gemini-4-carbon', 2.0, 0.1, 0.0, 10.0),
     ('devin', 'deepseek-v4-1-flash-1017', 0.225, 0.0045, 0.0, 0.9),
