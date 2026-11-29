@@ -18,7 +18,7 @@ PYTHON ?= python3
 CATALOG_RESOURCE ?= /v1/catalog/databases/scopedb/schemas/pi_cli
 CATALOG_DEFINITION ?= catalog/pi-cli.schema.json
 CATALOG_PLAN ?= catalog-plan.json
-COMPOSE = docker compose --env-file $(if $(wildcard $(ENV_FILE)),$(ENV_FILE),/dev/null)
+COMPOSE = docker compose --project-name telescope --env-file $(if $(wildcard $(ENV_FILE)),$(ENV_FILE),/dev/null)
 CONFIG_MOUNT = -v $(CURDIR)/telescope.yaml:/etc/telescope/telescope.yaml:ro
 SAMPLES_MOUNT = -v $(CURDIR)/samples:/samples:ro
 
