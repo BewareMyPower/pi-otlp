@@ -86,7 +86,7 @@ make query Q="$(cat queries/model-usage-last-7-days.scopeql)"
 ```
 
 The price table is the `VALUES` block inside the query: USD per 1M tokens for input, cache read, cache write, and output.
-It records the published default-tier rates as of 2026-11-24:
+It records the published default-tier rates as of 2026-12-02:
 
 | Source | Models | Notes |
 |---|---|---|
@@ -94,6 +94,7 @@ It records the published default-tier rates as of 2026-11-24:
 | [GitHub Copilot](https://docs.github.com/copilot/reference/copilot-billing/models-and-pricing) | `mai-code-2`, `mai-code-2-flash`, `claude-sonnet-5.5`, `gpt-6-luna`, `gpt-6.1-terra`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gpt-5.6-luna` | AI-credit rates (1 credit = $0.01) |
 | [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) | `deepseek-flash`, `deepseek-v4-pro` | Mean of the peak and off-peak rates |
 | [Devin](https://docs.devin.ai/desktop/models) | `swe-2`, `swe-2-1`, `swe-2-flash`, `gemini-4-carbon`, `deepseek-v4-1-flash-1017` | List token rates, not plan quotas or promotions |
+| [StepFun](https://platform.stepfun.ai/docs/en/guides/pricing/details) | `step-5` | Cache misses, including cache writes, use the input rate; cache hits are $0.10/1M |
 | opencode | `grok-4.6`, `deepseek-v4-flash-free`, `mimo-v2.5-free` | Free tiers are $0 |
 
 `magpie` is a gateway: its model names are `<provider>/<model>`, so the query prices them under the prefix

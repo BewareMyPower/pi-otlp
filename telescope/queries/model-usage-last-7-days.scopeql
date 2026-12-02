@@ -17,11 +17,12 @@
 -- pi.token.usage datapoints carry attribute_type. `output` already includes the
 -- reasoning tokens, so reasoning is neither shown nor billed separately.
 --
--- Prices are USD per 1M tokens as of 2026-11-24, for the default (non-long-context)
+-- Prices are USD per 1M tokens as of 2026-12-02, for the default (non-long-context)
 -- tier and the published token rate rather than promotional free periods. cache_write
--- is 0 where the provider bills no separate cache-write rate. A model without a price
--- row reports a NULL cost. magpie is a gateway whose model names are "<provider>/<model>",
--- so the prefix is the priced provider.
+-- is 0 where the provider has no cache-write charge, and uses the input price when
+-- cache writes are billed as cache-miss input. A model without a price row reports
+-- a NULL cost. magpie is a gateway whose model names are "<provider>/<model>", so
+-- the prefix is the priced provider.
 
 FROM (
   FROM scopedb.pi_cli.metrics
@@ -51,6 +52,7 @@ LEFT JOIN (
   --   deepseek-v4-flash is retired and billed at the deepseek-flash rate)
   -- GitHub Copilot: https://docs.github.com/copilot/reference/copilot-billing/models-and-pricing
   -- Devin: https://docs.devin.ai/desktop/models (list token rates, not plan quotas)
+  -- StepFun: https://platform.stepfun.ai/docs/en/guides/pricing/details
   -- opencode: free tiers are $0; grok-4.6 uses the Copilot-published xAI rates
   VALUES
     ('openai', 'gpt-6.2-sol', 2.0, 0.1, 0.0, 10.0),
@@ -74,6 +76,7 @@ LEFT JOIN (
     ('devin', 'gemini-4-carbon', 2.0, 0.1, 0.0, 10.0),
     ('devin', 'deepseek-v4-1-flash-1017', 0.225, 0.0045, 0.0, 0.9),
     ('devin', 'deepseek-v4-flash', 0.225, 0.0045, 0.0, 0.9),
+    ('stepfun', 'step-5', 1.0, 0.1, 1.0, 2.7),
     ('opencode', 'grok-4.6', 2.0, 0.5, 0.0, 6.0),
     ('opencode', 'deepseek-v4-flash-free', 0.0, 0.0, 0.0, 0.0),
     ('opencode', 'mimo-v2.5-free', 0.0, 0.0, 0.0, 0.0)
